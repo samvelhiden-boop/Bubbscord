@@ -13,7 +13,7 @@ import { PluginNative } from "@utils/types";
 import { showToast, useState } from "@webpack/common";
 
 /** версия этой сборки — повышай при каждом выпуске (и в version.json в репозитории) */
-export const VERSION = "1.4.0";
+export const VERSION = "1.4.3";
 /** репозиторий на GitHub в виде «ник/название»; пусто — проверка выключена */
 export const UPDATE_REPO = "samvelhiden-boop/Bubbscord";
 export const UPDATE_BRANCH = "main";
@@ -44,7 +44,7 @@ let updateRunning = false;
 
 const STEP_TEXT: Record<string, string> = {
     git: "Не удалось скачать новую версию (git pull). Возможно, в папке плагина что-то меняли вручную.",
-    build: "Новая версия скачана, но сборка Vencord не прошла. Попробуй в папке Vencord: pnpm install --frozen-lockfile, потом pnpm build.",
+    build: "Новая версия скачана, но сборка Vencord не прошла. Запусти «Установить Bubbscord» ещё раз — он всё переустановит.",
     check: "",
     busy: "Обновление уже идёт."
 };

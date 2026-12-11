@@ -52,7 +52,6 @@ const CSS = {
         form button[aria-label="Отправить подарок"],
         form button[aria-label="Open sticker picker"],
         form button[aria-label="Открыть выбор стикеров"],
-        [class*="channelAppLauncher"],
         a[href="/library"],
         li[class*="channel_"]:has(a[href^="/quest-home"]),
         a[href^="/quest-home"], a[href^="/discovery/quests"] { display: none !important; }`,
@@ -511,7 +510,7 @@ const settings = definePluginSettings({
     },
     hideClutter: {
         type: OptionType.BOOLEAN,
-        description: "Спрятать кнопки подарка и стикеров, квесты и лаунчер приложений (вкладки Nitro и Магазин остаются)",
+        description: "Спрятать кнопки подарка и стикеров и квесты (Nitro, Магазин и приложения остаются)",
         default: true,
         onChange: () => applyStyles()
     },

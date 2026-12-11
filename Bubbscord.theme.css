@@ -415,13 +415,13 @@ nav ~ section [role="button"],
 form button,
 form [role="button"],
 [class*="emojiButton"],
-section[aria-label] [role="button"]:not(:has([id^="message-content-"])),
+section[aria-label] [role="button"]:not(:has([id^="message-content-"], video, img, canvas)),
 section[aria-label] button,
 [class*="buttonsInner"],
 [class*="hoverBarButton"],
 [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"],
 [role="option"], [role="tab"],
-[class*="focusRing"] {
+[class*="focusRing"]:not(:has(video, img, canvas)) {
     border-radius: 999px !important;
 }
 /* сообщения в поиске и закреплённых — это тоже кликабельные блоки (role=button);
@@ -434,7 +434,7 @@ nav ~ section button,
 nav ~ section [role="button"],
 form button,
 form [role="button"],
-section[aria-label] [role="button"]:not(:has([id^="message-content-"])),
+section[aria-label] [role="button"]:not(:has([id^="message-content-"], video, img, canvas)),
 [class*="hoverBarButton"],
 [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
 [role="option"], [role="tab"] {
@@ -448,7 +448,7 @@ nav ~ section button:active,
 nav ~ section [role="button"]:active,
 form button:active,
 form [role="button"]:active,
-section[aria-label] [role="button"]:not(:has([id^="message-content-"])):active,
+section[aria-label] [role="button"]:not(:has([id^="message-content-"], video, img, canvas)):active,
 [class*="hoverBarButton"]:active,
 [role="dialog"] button:active {
     transform: scale(0.96) !important;
@@ -564,7 +564,8 @@ li[id^="chat-messages-"]:last-child > div {
     border: 1px solid var(--round-line) !important;
     background: var(--round-picker-bg) !important;
     box-shadow: 0 16px 48px rgb(0 0 0 / 0.5) !important;
-    overflow: hidden !important;
+    /* без overflow: hidden — подменю («Add Reaction», «Apps», «Напомнить») Discord рисует ВНУТРИ меню,
+       сдвигая за его край; обрезка их прятала. Фон и так скругляется по рамке. */
 }
 [role="menu"] [class*="separator_"] {
     border-bottom-color: var(--round-line) !important;

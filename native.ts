@@ -2,7 +2,7 @@
  * Bubbscord — то, что нельзя сделать из окна Discord. Работает в основном процессе Vencord.
  *
  *  • fetchLatestVersion — номер свежей версии с GitHub (только raw.githubusercontent.com, только version.json);
- *  • autoUpdateInfo / runUpdate — «Обновить сейчас»: git pull в папке плагина и pnpm build в папке Vencord.
+ *  • autoUpdateInfo / runUpdate — «Обновить сейчас»: git pull плагина и Vencord, pnpm install и pnpm build.
  *    Команды фиксированные, аргументы от окна Discord в них не попадают;
  *  • relaunchDiscord — перезапуск Discord после обновления.
  */
@@ -124,10 +124,24 @@ export async function runUpdate(_: IpcMainInvokeEvent) {
         }
         if (pull.code !== 0) return { ok: false as const, step: "git", log: pull.out };
 
-        // 2) пересборка Vencord. На Windows pnpm — это .cmd, его запускает cmd.exe; команда фиксированная
+        // На Windows pnpm — это .cmd, его запускает cmd.exe; команды фиксированные
         const win = process.platform === "win32";
         const pm = (cmdline: string, bin: string, args: string[]) =>
             win ? run("cmd.exe", ["/d", "/s", "/c", cmdline], vencordRoot()) : run(bin, args, vencordRoot());
+
+        // 2) свежий Vencord — чтобы плагин работал с той версией Discord, которая сейчас у всех.
+        // Если Vencord меняли руками или нет интернета — не страшно: просто собираем с тем, что есть.
+        if (existsSync(join(vencordRoot(), ".git"))) {
+            const vc = await run("git", ["-C", vencordRoot(), "pull", "--ff-only", "-q"], vencordRoot());
+            if (vc.code === 0) {
+                let inst = await pm("pnpm install --frozen-lockfile", "pnpm", ["install", "--frozen-lockfile"]);
+                if (inst.code !== 0 && /not recognized|не является|ENOENT|not found/i.test(inst.out))
+                    inst = await pm("npx pnpm install --frozen-lockfile", "npx", ["pnpm", "install", "--frozen-lockfile"]);
+                if (inst.code !== 0) return { ok: false as const, step: "build", log: inst.out.slice(-2000) };
+            }
+        }
+
+        // 3) пересборка Vencord вместе с плагином
         let build = await pm("pnpm build", "pnpm", ["build"]);
         if (build.code !== 0 && /not recognized|не является|ENOENT|not found/i.test(build.out))
             build = await pm("npx pnpm build", "npx", ["pnpm", "build"]);

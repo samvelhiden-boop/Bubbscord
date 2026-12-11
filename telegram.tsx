@@ -19,6 +19,7 @@ import { showNotification } from "@api/Notifications";
 import { insertTextIntoChatInputBox } from "@utils/discord";
 import { chooseFile } from "@utils/web";
 import { Message } from "@vencord/discord-types";
+import type { ReactElement } from "react";
 import {
     ChannelStore, ContextMenuApi, FluxDispatcher, Menu, Modal, NavigationRouter, openModal, Parser,
     SelectedChannelStore, showToast, TextInput, useEffect, useState
@@ -252,7 +253,7 @@ function openTemplatesMenu(e: React.MouseEvent) {
         <Menu.Menu navId="vc-bubbscord-templates" onClose={ContextMenuApi.closeContextMenu} aria-label="Быстрые ответы">
             <Menu.MenuGroup>
                 {templates.get().length === 0
-                    ? <Menu.MenuItem id="vc-bubbscord-tpl-empty" label="Шаблонов пока нет" disabled />
+                    ? [<Menu.MenuItem key="empty" id="vc-bubbscord-tpl-empty" label="Шаблонов пока нет" disabled />]
                     : templates.get().map(t => (
                         <Menu.MenuItem
                             key={t.id}
@@ -429,10 +430,13 @@ async function removeChatWallpaper(channelId: string) {
 
 function chatWallpaperItems(channelId: string) {
     const has = wallIndex.includes(channelId);
+    const sub: ReactElement[] = [
+        <Menu.MenuItem key="set" id="vc-bubbscord-chatwall-set" label={has ? "Сменить картинку…" : "Выбрать картинку…"} action={() => setChatWallpaper(channelId)} />
+    ];
+    if (has) sub.push(<Menu.MenuItem key="del" id="vc-bubbscord-chatwall-del" label="Убрать" color="danger" action={() => removeChatWallpaper(channelId)} />);
     return (
-        <Menu.MenuItem id="vc-bubbscord-chatwall" label="Обои этого чата" icon={ImageIcon}>
-            <Menu.MenuItem id="vc-bubbscord-chatwall-set" label={has ? "Сменить картинку…" : "Выбрать картинку…"} action={() => setChatWallpaper(channelId)} />
-            {has && <Menu.MenuItem id="vc-bubbscord-chatwall-del" label="Убрать" color="danger" action={() => removeChatWallpaper(channelId)} />}
+        <Menu.MenuItem key="vc-bubbscord-chatwall" id="vc-bubbscord-chatwall" label="Обои этого чата" icon={ImageIcon} leadingAccessory={{ type: "icon", icon: ImageIcon }}>
+            {sub}
         </Menu.MenuItem>
     );
 }
@@ -577,19 +581,20 @@ function toggleChannelInFolder(folderId: string, channelId: string) {
 
 function folderItems(channelId: string) {
     const list = folders.get();
+    const sub: ReactElement[] = list.map(f => (
+        <Menu.MenuCheckboxItem
+            key={f.id}
+            id={`vc-bubbscord-folder-${f.id}`}
+            label={f.name}
+            checked={f.channels.includes(channelId)}
+            action={() => toggleChannelInFolder(f.id, channelId)}
+        />
+    ));
+    if (list.length) sub.push(<Menu.MenuSeparator key="sep" />);
+    sub.push(<Menu.MenuItem key="new" id="vc-bubbscord-folder-new" label="Новая папка…" action={() => openFolderNameModal(null, channelId)} />);
     return (
-        <Menu.MenuItem id="vc-bubbscord-folders" label="Папка" icon={FolderIcon}>
-            {list.map(f => (
-                <Menu.MenuCheckboxItem
-                    key={f.id}
-                    id={`vc-bubbscord-folder-${f.id}`}
-                    label={f.name}
-                    checked={f.channels.includes(channelId)}
-                    action={() => toggleChannelInFolder(f.id, channelId)}
-                />
-            ))}
-            {list.length > 0 && <Menu.MenuSeparator />}
-            <Menu.MenuItem id="vc-bubbscord-folder-new" label="Новая папка…" action={() => openFolderNameModal(null, channelId)} />
+        <Menu.MenuItem key="vc-bubbscord-folders" id="vc-bubbscord-folders" label="Папка" icon={FolderIcon} leadingAccessory={{ type: "icon", icon: FolderIcon }}>
+            {sub}
         </Menu.MenuItem>
     );
 }
@@ -713,45 +718,62 @@ export function openHub(tab: HubTab = "favorites") {
 // =====================================================================
 // Контекстные меню
 // =====================================================================
-const messageMenu: NavContextMenuPatchCallback = (children, { message }: { message: Message; }) => {
-    if (!message) return;
-    const items = (
-        <Menu.MenuGroup key="vc-bubbscord-msg">
-            <Menu.MenuItem
-                id="vc-bubbscord-fav"
-                label={isFavorite(message.id) ? "Убрать из Избранного" : "В Избранное"}
-                icon={StarIcon}
-                action={() => toggleFavorite(message)}
-            />
-            <Menu.MenuItem id="vc-bubbscord-remind" label="Напомнить" icon={BellIcon}>
-                {reminderOptions().map(o => (
-                    <Menu.MenuItem key={o.id} id={`vc-bubbscord-remind-${o.id}`} label={o.label} action={() => remindAt(message, o.due)} />
-                ))}
-            </Menu.MenuItem>
-            {messageText(message) && (
-                <Menu.MenuItem id="vc-bubbscord-translate" label="Перевести" icon={TranslateIcon} action={() => translateMessage(message)} />
-            )}
-        </Menu.MenuGroup>
-    );
+// Меню Discord падает целиком, если среди пунктов окажется пустая строка или что-то кроме пункта меню
+// (так было у сообщений без текста: «Перевести» превращалось в ""). Поэтому пункты собираем
+// обычным массивом без условных вставок, а каждый патч обёрнут в try/catch — при любой ошибке
+// наши пункты просто не появятся, но Discord не упадёт.
+function safe(name: string, patch: NavContextMenuPatchCallback): NavContextMenuPatchCallback {
+    return (children, props) => {
+        try {
+            patch(children, props);
+        } catch (e) {
+            console.error(`[Bubbscord] меню ${name}:`, e);
+        }
+    };
+}
+
+const messageMenu = safe("message", (children, props: any) => {
+    const message: Message | undefined = props?.message;
+    if (!message?.id) return;
+
+    const items: ReactElement[] = [
+        <Menu.MenuItem
+            key="vc-bubbscord-fav"
+            id="vc-bubbscord-fav"
+            label={isFavorite(message.id) ? "Убрать из Избранного" : "В Избранное"}
+            icon={StarIcon}
+            leadingAccessory={{ type: "icon", icon: StarIcon }}
+            action={() => toggleFavorite(message)}
+        />,
+        <Menu.MenuItem key="vc-bubbscord-remind" id="vc-bubbscord-remind" label="Напомнить" icon={BellIcon} leadingAccessory={{ type: "icon", icon: BellIcon }}>
+            {reminderOptions().map(o => (
+                <Menu.MenuItem key={o.id} id={`vc-bubbscord-remind-${o.id}`} label={o.label} action={() => remindAt(message, o.due)} />
+            ))}
+        </Menu.MenuItem>
+    ];
+    if (messageText(message))
+        items.push(<Menu.MenuItem key="vc-bubbscord-translate" id="vc-bubbscord-translate" label="Перевести" icon={TranslateIcon} leadingAccessory={{ type: "icon", icon: TranslateIcon }} action={() => translateMessage(message)} />);
+
     const group = findGroupChildrenByChildId("copy-text", children);
-    if (group) group.push(...(items.props.children as any[]).filter(Boolean));
-    else children.splice(1, 0, items);
-};
+    if (group) group.push(...items);
+    else children.push(<Menu.MenuGroup key="vc-bubbscord-msg">{items}</Menu.MenuGroup>);
+});
 
-const dmMenu: NavContextMenuPatchCallback = (children, props: any) => {
+const dmMenu = safe("dm", (children, props: any) => {
     const channel = props?.channel;
     if (!channel?.id) return;
-    const extra = [chatWallpaperItems(channel.id)];
+    const items: ReactElement[] = [];
     // в папки — только личные и групповые ЛС
-    if (channel.type === 1 || channel.type === 3) extra.unshift(folderItems(channel.id));
-    children.push(<Menu.MenuGroup key="vc-bubbscord-chat">{extra}</Menu.MenuGroup>);
-};
+    if (channel.type === 1 || channel.type === 3) items.push(folderItems(channel.id));
+    items.push(chatWallpaperItems(channel.id));
+    children.push(<Menu.MenuGroup key="vc-bubbscord-chat">{items}</Menu.MenuGroup>);
+});
 
-const channelMenu: NavContextMenuPatchCallback = (children, props: any) => {
+const channelMenu = safe("channel", (children, props: any) => {
     const channel = props?.channel;
     if (!channel?.id) return;
-    children.push(<Menu.MenuGroup key="vc-bubbscord-chat">{chatWallpaperItems(channel.id)}</Menu.MenuGroup>);
-};
+    children.push(<Menu.MenuGroup key="vc-bubbscord-chat">{[chatWallpaperItems(channel.id)]}</Menu.MenuGroup>);
+});
 
 export const telegramContextMenus = {
     "message": messageMenu,
