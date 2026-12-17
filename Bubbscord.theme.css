@@ -631,7 +631,7 @@ section[aria-label] [role="combobox"] {
    Слева только атрибуты role / aria-modal — проверка дешёвая. */
 [role="dialog"][aria-modal="true"] {
     border-radius: 24px !important;
-    overflow: hidden !important;
+    /* без overflow: hidden — меню внутри окон (смена аватарки, баннера и т.п.) выходят за край окна и обрезались бы */
 }
 [role="dialog"][aria-modal="true"] button {
     border-radius: 999px !important;
