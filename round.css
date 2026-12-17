@@ -169,6 +169,40 @@ nav ~ div [class*="scroller"] {
     box-shadow: inset 0 0 0 1px var(--round-line-strong) !important;
 }
 
+/* ===== ЛС: разделитель между закреплёнными и остальными =====
+   Закреплённую строку Discord помечает значком-булавкой svg.favoriteIcon_… (снято с живого клиента).
+   Разделитель встаёт перед первой незакреплённой строкой, которая идёт сразу после закреплённой. */
+[data-list-id^="private-channels"] li[class*="dm_"]:has([class*="favoriteIcon_"]) + li[class*="dm_"]:not(:has([class*="favoriteIcon_"])) {
+    margin-top: 6px !important;
+    padding-top: 22px !important;
+    position: relative !important;
+}
+[data-list-id^="private-channels"] li[class*="dm_"]:has([class*="favoriteIcon_"]) + li[class*="dm_"]:not(:has([class*="favoriteIcon_"]))::before {
+    content: "Остальные";
+    position: absolute;
+    top: 2px;
+    left: 12px;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font: 600 11px/14px var(--font-primary, sans-serif);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted, #949ba4);
+    pointer-events: none;
+}
+[data-list-id^="private-channels"] li[class*="dm_"]:has([class*="favoriteIcon_"]) + li[class*="dm_"]:not(:has([class*="favoriteIcon_"]))::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: 92px;
+    right: 8px;
+    height: 1px;
+    background: var(--round-line);
+    pointer-events: none;
+}
+
 /* ===== Поле ввода — «таблетка» =====
    Без :has по потомкам: такое правило Discord пересчитывал бы на каждое нажатие клавиши. */
 [class*="channelTextArea_"] {
